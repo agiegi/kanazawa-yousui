@@ -4,83 +4,236 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>金沢用水ジオゲッサー</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<meta name="description" content="写真に写った金沢の用水がどこを流れているか, 地図の上で当てるゲーム">
+<meta name="theme-color" content="#0c1524">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 40'%3E%3Cpath d='M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z' fill='%2314283f'/%3E%3Ccircle cx='14' cy='13' r='4.5' fill='%23e8c65a'/%3E%3C/svg%3E">
+<!--文字: 本文はBIZ UDPゴシック（読みやすさ重視のUDフォント）, 見出しと数字はDela Gothic One-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- ① トップ画面 -->
-<section id="screen-top" class="screen">
-  <h1>金沢用水ジオゲッサー</h1>
-  <p class="lead">写真の場所を地図から当てるゲームです。<br>遊びながら金沢の用水を知ってもらうことを目指しています。</p>
-  <button id="btn-start" class="primary">ゲームを始める</button>
-  <h2>遊び方</h2>
-  <ol>
-    <li>用水の写真が出ます</li>
-    <li>地図をタップして、撮影された場所だと思うところにピンを立てます</li>
-    <li>分からないときはヒントが使えます。ただし使った分だけ点数が引かれます</li>
-    <li>決定を押すと、正解との距離に応じて点数が入ります</li>
-    <li>そのあとその用水の解説が読めます</li>
-  </ol>
-  <h2>用水について</h2>
-  <p>金沢の市街地には、藩政時代から引かれた用水が網の目のように流れています。
-  普段は意識されにくい風景ですが、まちの成り立ちと深く結びついています。</p>
-  <h2>写真の出典</h2>
-  <p id="top-credit" class="credit"></p>
+<!--上の帯. 出題中は写真の上に重なる-->
+<header class="obi">
+  <p class="obi-mei">金沢用水ジオゲッサー</p>
+  <div id="shinkou" class="shinkou" hidden>
+    <ol id="suiro" class="suiro" aria-label="進み具合"></ol>
+    <p class="hud-fuda"><span class="hud-label">問題</span><strong id="shinkou-bangou">1/5</strong></p>
+    <p class="hud-fuda"><span class="hud-label">合計</span><strong id="goukei">0</strong><span class="hud-tani">点</span></p>
+  </div>
+  <button id="btn-oto" class="btn-oto" type="button" aria-pressed="true">
+    <svg class="oto-e" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="oto-nami" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="oto-batsu" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <span class="oto-namae">効果音</span><span class="oto-joutai" aria-hidden="true">あり</span>
+  </button>
+</header>
+
+<main>
+
+<!--①トップ画面-->
+<section id="gamen-top" class="gamen gamen-top" aria-labelledby="top-midashi">
+  <div class="hero">
+    <div class="hero-e" aria-hidden="true">
+      <svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice">
+        <path class="e-kawa" d="M-30 352C140 338 250 286 390 294S640 218 830 160"/>
+        <path class="e-kawa e-kawa-hosoi" d="M560 70C575 140 640 186 720 210S800 240 830 240"/>
+        <path class="e-yousui" d="M150 338C190 296 222 262 250 220S300 148 330 80S360 20 380 -10"/>
+        <path class="e-yousui e-ankyo" d="M60 346C82 304 42 268 30 210S60 130 40 80"/>
+        <path class="e-yousui" d="M402 290C386 250 360 214 370 185S420 126 446 80S470 20 500 -10"/>
+        <path class="e-yousui e-ankyo" d="M300 310C320 340 372 352 420 410"/>
+        <path class="e-yousui" d="M470 266C500 300 560 312 600 410"/>
+        <path class="e-yousui" d="M250 220C210 200 160 208 100 180S40 150 -10 160"/>
+        <path class="e-yousui" d="M640 230C660 190 700 170 760 150S800 120 830 110"/>
+        <path class="e-sen" d="M250 218L366 189"/>
+        <g class="e-pin" transform="translate(236 181)"><path d="M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z"/><circle cx="14" cy="13" r="4.5"/></g>
+        <g class="e-hata" transform="translate(365 151)"><path class="e-hata-bou" d="M2 38V2"/><path class="e-hata-nuno" d="M2 3h21l-5 7 5 7H2z"/></g>
+      </svg>
+    </div>
+    <div class="hero-naka">
+      <h1 id="top-midashi" class="top-midashi" tabindex="-1" data-midashi><span>金沢用水</span><span>ジオゲッサー</span></h1>
+      <p class="lead">写真に写った用水がどこを流れているか, 地図の上で当てるゲームです. <span class="nowrap">全<span class="mondai-suu">5</span>問.</span> 正解に近いほど高い点が入ります.</p>
+      <div class="top-hajime">
+    <button id="btn-start" class="btn-shu btn-start" type="button">ゲームを始める</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="top-shita">
+  <section class="top-setsu" aria-labelledby="asobikata">
+    <h2 id="asobikata">遊び方</h2>
+    <ol class="tejun">
+      <li><strong>写真を見回す</strong>写真は画面いっぱいに出ます. ドラッグやピンチ, ホイールで拡大して細かいところまで見られます.</li>
+      <li><strong>地図にピンを立てる</strong>右下の地図（スマホは「地図を開く」）で, 撮影場所だと思うところを押します. 何度でも置き直せます.</li>
+      <li><strong>迷ったらヒント</strong>ヒントを開くと, その問題の点が少し減ります.</li>
+      <li><strong>決定する</strong>正解との距離で点が決まります. ぴったりなら1000点です.</li>
+      <li><strong>解説を読む</strong>その用水の成り立ちが読めます. 最後に, 出てきた用水の場所を地図で開けます.</li>
+    </ol>
+  </section>
+
+  <section class="top-setsu" aria-labelledby="shikumi">
+    <h2 id="shikumi">点数のしくみ</h2>
+    <div class="shikumi">
+      <table class="hyou">
+        <caption>正解とのずれと点数</caption>
+        <thead><tr><th scope="col">ずれ</th><th scope="col">点数</th></tr></thead>
+        <tbody id="hyou-kyori"></tbody>
+      </table>
+      <table class="hyou">
+        <caption>ヒントで引かれる点</caption>
+        <thead><tr><th scope="col">ヒント</th><th scope="col">減点</th></tr></thead>
+        <tbody id="hyou-hint"></tbody>
+      </table>
+    </div>
+    <p class="hosoku">1問1000点, 全<span class="mondai-suu">5</span>問で<span id="manten-moji">5000</span>点満点. ヒントを使っても0点より下がりません.</p>
+  </section>
+
+  <section class="top-setsu" aria-labelledby="yousui-ni-tsuite">
+    <h2 id="yousui-ni-tsuite">用水について</h2>
+    <p>金沢の市街地には, 藩政時代から引かれた用水が網の目のように流れています. 普段は意識されにくい風景ですが, まちの成り立ちと深く結びついています.</p>
+  </section>
+
+  <section class="top-setsu" aria-labelledby="shutten">
+    <h2 id="shutten">写真の出典</h2>
+    <p id="top-credit" class="credit"></p>
+  </section>
+  </div>
 </section>
 
-<!-- ② ゲーム画面 -->
-<section id="screen-game" class="screen">
-  <div class="bar">
-    <span id="game-progress">第1問 / 3問</span>
-    <span id="game-score">合計 0 点</span>
-    <button id="btn-sound-game" class="sound-toggle">♪ 音あり</button>
-  </div>
-  <img id="photo" alt="用水の写真">
-  <div id="photo-missing" class="photo-missing">写真をここに入れる（data/photos/）</div>
-  <p id="game-credit" class="credit"></p>
+<!--②出題画面. 写真を画面いっぱいに出し, 地図は右下に小さく置く-->
+<section id="gamen-game" class="gamen gamen-game" aria-labelledby="game-midashi">
+  <h1 id="game-midashi" class="sr-only" tabindex="-1" data-midashi>第1問 この用水はどこ?</h1>
 
-  <!-- ヒント. 使うとその問の得点が減る -->
-  <div class="hints">
-    <p class="hint-head">ヒント<span id="hint-penalty" class="hint-penalty"></span></p>
+  <!--写真. ドラッグで動かし, ホイールやピンチで拡大する-->
+  <div id="shashin-butai" class="shashin-butai">
+    <div id="shashin-bokashi" class="shashin-bokashi" aria-hidden="true"></div>
+    <img id="photo" alt="" width="670" height="445" draggable="false">
+    <div id="photo-missing" class="photo-missing" hidden>写真を読み込めませんでした</div>
+  </div>
+  <div class="zoom-botan" role="group" aria-label="写真の拡大">
+    <button id="btn-zoom-in" class="btn-hud btn-maru" type="button" aria-label="写真を拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="btn-zoom-out" class="btn-hud btn-maru" type="button" aria-label="写真を縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="btn-zoom-modosu" class="btn-hud btn-maru" type="button" aria-label="写真の拡大を元に戻す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg></button>
+  </div>
+  <p id="game-credit" class="shashin-credit"></p>
+
+  <!--ヒント. PCでは左上, スマホでは下から出る-->
+  <div class="game-shita">
+    <button id="btn-hint" class="btn-hud btn-hint-hiraku" type="button" aria-expanded="false" aria-controls="hint-panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      ヒント<span id="hint-penalty" class="hint-penalty"></span>
+    </button>
+    <button id="btn-chizu" class="btn-shu btn-chizu-hiraku" type="button" aria-expanded="false" aria-controls="chizu-panel">
+      <svg viewBox="0 0 28 40" aria-hidden="true"><path d="M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z" fill="currentColor"/><circle cx="14" cy="13" r="4.5" fill="#e8c65a"/></svg>
+      <span id="btn-chizu-moji">地図を開く</span>
+    </button>
+  </div>
+
+  <section id="hint-panel" class="hint-panel" aria-labelledby="hint-midashi">
+    <div class="paneru-atama">
+      <h2 id="hint-midashi" class="hint-midashi">ヒント</h2>
+      <button id="btn-hint-tojiru" class="btn-tojiru" type="button">閉じる</button>
+    </div>
+    <p class="hosoku">開くとこの問題の点が減ります. この問題で取れるのは最高<strong id="jougen">1000</strong>点</p>
     <div id="hint-buttons" class="hint-buttons"></div>
-    <ul id="hint-list" class="hint-list"></ul>
+    <ul id="hint-list" class="hint-list" aria-live="polite"></ul>
     <div id="hint-photos" class="hint-photos"></div>
+  </section>
+
+  <!--地図. PCでは右下の小窓（マウスを乗せると大きくなる）, スマホでは下から出る-->
+  <section id="chizu-panel" class="chizu-panel" aria-label="地図">
+    <div class="chizu-waku">
+      <div id="map" class="chizu" role="application" aria-roledescription="地図" aria-label="撮影場所を当てる地図" aria-describedby="map-key"></div>
+      <div class="juuji" aria-hidden="true"></div>
+      <button id="btn-chizu-ookisa" class="btn-hud btn-chizu-ookisa" type="button" aria-pressed="false">地図を大きく</button>
+      <p id="map-key" class="key-tip">矢印キーで地図を動かし, +と−で拡大縮小, Enterで地図の真ん中にピンを立てます</p>
+    </div>
+    <div class="kettei-obi">
+      <button id="btn-chizu-tojiru" class="btn-fuku btn-chizu-tojiru" type="button">地図を閉じる</button>
+      <button id="btn-decide" class="btn-shu btn-decide" type="button" disabled>地図にピンを立ててください</button>
+    </div>
+  </section>
+
+  <!--問題の始まりに一瞬だけ出す札-->
+  <div id="round-fuda" class="round-fuda" aria-hidden="true">
+    <p id="round-bangou" class="round-bangou">第1問</p>
+    <p class="round-toi">この用水はどこ?</p>
+  </div>
+</section>
+
+<!--③結果画面. 地図を大きく出して, 下に得点の札を重ねる-->
+<section id="gamen-kekka" class="gamen gamen-kekka" aria-labelledby="kekka-midashi">
+  <div class="kekka-chizu-waku">
+    <div id="result-map" class="chizu" aria-label="あなたのピンと正解の場所を結んだ地図"></div>
+    <ul class="hanrei">
+      <li><svg viewBox="0 0 28 40" aria-hidden="true"><path d="M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z" fill="#14283f" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>あなたのピン</li>
+      <li><svg viewBox="0 0 28 40" aria-hidden="true"><path d="M5 39V3" stroke="#14283f" stroke-width="2.5"/><path d="M5 4h21l-5 7 5 7H5z" fill="#8e2433" stroke="#fff" stroke-width="1.5"/></svg>正解の場所</li>
+    </ul>
   </div>
 
-  <div id="map"></div>
-  <p id="map-help" class="help">地図をタップしてピンを立ててください</p>
-  <button id="btn-decide" class="primary" disabled>ここに決定する</button>
-</section>
+  <div class="kekka-fuda">
+    <div class="kekka-ue">
+      <h1 id="kekka-midashi" class="kekka-midashi" tabindex="-1" data-midashi>第1問の結果</h1>
+      <p id="kekka-hyouka" class="hyouka">◎ 近い</p>
+    </div>
+    <p class="tokuten-ookii"><span id="kekka-tokuten" aria-hidden="true">0</span><span id="kekka-tokuten-yomi" class="sr-only"></span><span class="ten" aria-hidden="true">点</span></p>
+    <div class="tokuten-bou" aria-hidden="true"><span id="bou-tokuten" class="bou-tokuten"></span><span id="bou-genten" class="bou-genten"></span></div>
+    <p id="result-distance" class="distance"></p>
+    <p id="result-breakdown" class="hosoku"></p>
 
-<!-- ③ 結果・ヒント・学習画面 -->
-<section id="screen-result" class="screen">
-  <div class="bar">
-    <span id="result-title">結果</span>
-    <span id="result-score">0 点</span>
-    <button id="btn-sound-result" class="sound-toggle">♪ 音あり</button>
+    <article class="kaisetsu" aria-labelledby="result-name">
+      <h2 id="result-name" class="kaisetsu-mei"></h2>
+      <p id="result-hint"></p>
+      <p id="result-credit" class="credit"></p>
+    </article>
+
+    <div class="tsugi-obi">
+      <button id="btn-next" class="btn-shu" type="button">次の問題へ</button>
+    </div>
   </div>
-  <p id="result-distance" class="distance"></p>
-  <p id="result-breakdown" class="breakdown"></p>
-  <div id="result-map"></div>
-  <h2 id="result-name"></h2>
-  <p id="result-hint"></p>
-  <p id="result-credit" class="credit"></p>
-  <button id="btn-next" class="primary">次の問題へ</button>
 </section>
 
-<!-- ④ 最終結果画面 -->
-<section id="screen-final" class="screen">
-  <h1>結果発表</h1>
-  <p class="total"><span id="final-score">0</span> 点</p>
-  <p id="final-comment" class="lead"></p>
-  <h2>行ってみませんか</h2>
-  <p>今回出てきた用水です。地図を開いて、実際に歩いてみてください。</p>
-  <ul id="final-list" class="visit-list"></ul>
-  <button id="btn-retry" class="primary">もう一度遊ぶ</button>
+<!--④最終結果画面-->
+<section id="gamen-saishu" class="gamen gamen-saishu" aria-labelledby="saishu-midashi">
+  <div class="kekka-chizu-waku">
+    <div id="final-map" class="chizu" aria-label="全問の正解の場所とあなたのピンの地図"></div>
+  </div>
+
+  <div class="kekka-fuda saishu-fuda">
+    <div class="kekka-ue">
+      <h1 id="saishu-midashi" class="kekka-midashi" tabindex="-1" data-midashi>結果発表</h1>
+      <p id="final-shougou" class="shougou"></p>
+    </div>
+    <p class="tokuten-ookii"><span id="final-score" aria-hidden="true">0</span><span id="final-score-yomi" class="sr-only"></span><span class="ten" aria-hidden="true">/ <span id="final-manten">5000</span>点</span></p>
+    <div class="tokuten-bou" aria-hidden="true"><span id="bou-goukei" class="bou-tokuten"></span></div>
+    <p id="final-comment" class="final-comment"></p>
+
+    <section class="ittemi" aria-labelledby="ittemimasenka">
+      <h2 id="ittemimasenka">行ってみませんか</h2>
+      <p>今回出てきた用水です. 地図を開いて, 実際に歩いてみてください.</p>
+      <table class="ichiran">
+        <caption class="sr-only">1問ごとの結果</caption>
+        <thead>
+          <tr><th scope="col">問</th><th scope="col">用水</th><th scope="col">得点</th><th scope="col">ずれ</th><th scope="col">ヒント</th><th scope="col">時間</th><th scope="col"><span class="sr-only">現地の地図</span></th></tr>
+        </thead>
+        <tbody id="final-list"></tbody>
+      </table>
+    </section>
+
+    <div class="saishu-botan">
+      <button id="btn-retry" class="btn-shu" type="button">もう一度遊ぶ</button>
+      <button id="btn-copy" class="btn-fuku" type="button">結果をコピー</button>
+    </div>
+  </div>
 </section>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</main>
+
+<!--読み上げソフトへのお知らせ. 画面には出ない-->
+<p id="oshirase" class="sr-only" role="status" aria-live="polite"></p>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="data/questions.js"></script>
 <script src="sound.js"></script>
 <script src="script.js"></script>
