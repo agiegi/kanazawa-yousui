@@ -700,9 +700,12 @@ body[data-gamen="gamen-game"] .obi {
   font-weight: 400;
 }
 .hint-list {
-  margin: 0.75rem 0 0;
+  margin: 0.5rem 0 0.25rem;
   padding: 0;
   list-style: none;
+}
+.hint-list:empty {
+  display: none;
 }
 .hint-list li {
   margin-bottom: 0.5rem;
@@ -1179,8 +1182,31 @@ body[data-gamen="gamen-game"] .obi {
     bottom: calc(var(--fuda-takasa) + 0.6rem);
   }
   .chizu-hiraita .shashin-credit {
-    bottom: calc(var(--fuda-takasa) + 0.75rem);
-    max-width: calc(100vw - 12rem);
+    top: calc(var(--obi-takasa) + 0.5rem);
+    bottom: auto;
+    max-width: calc(100vw - 1.5rem);
+  }
+  /*地図を開いている間もヒントを押せるように, ボタンは写真の枠の左下に移す*/
+  .chizu-hiraita .btn-hint-hiraku {
+    position: fixed;
+    left: 0.75rem;
+    bottom: calc(var(--fuda-takasa) + 0.6rem);
+  }
+  /*開いたヒントは写真の枠の下側に重ねて出す. 地図と同時に読める*/
+  .chizu-hiraita .hint-panel {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: calc(var(--fuda-takasa) + 0.5rem);
+    max-height: calc((100dvh - var(--fuda-takasa) - var(--obi-takasa)) * 0.72);
+    padding-bottom: 1rem;
+    transform: translateY(1rem);
+    opacity: 0;
+    transition: transform 0.2s ease-out, opacity 0.2s, bottom 0.25s ease-out, visibility 0s linear 0.2s;
+  }
+  .chizu-hiraita .hint-panel.hiraita {
+    transform: none;
+    opacity: 1;
+    transition: transform 0.2s ease-out, opacity 0.2s, bottom 0.25s ease-out;
   }
   /*地図を開いている間は「地図を開く」は要らない. 地図を大きくした時は出典を隠して写真を広く見せる*/
   .chizu-hiraita .btn-chizu-hiraku,
@@ -1213,6 +1239,11 @@ body[data-gamen="gamen-game"] .obi {
   .kettei-obi .btn-shu,
   .kettei-obi .btn-fuku {
     min-height: 3.25rem;
+    padding: 0.5rem 1rem;
+    font-size: 1rem;
+  }
+  .kettei-obi .btn-fuku {
+    flex: none;
   }
 
   .ichiran thead {
@@ -1275,6 +1306,15 @@ body[data-gamen="gamen-game"] .obi {
     right: var(--fuda-haba);
     background: none;
   }
+  .chizu-hiraita .btn-hint-hiraku {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+  .chizu-hiraita .hint-panel {
+    top: calc(var(--obi-takasa) + 0.5rem);
+    right: calc(var(--fuda-haba) + 0.5rem);
+    bottom: 0.5rem;
+    max-height: none;
+  }
   .chizu-panel {
     top: var(--obi-takasa);
     bottom: 0;
@@ -1293,6 +1333,15 @@ body[data-gamen="gamen-game"] .obi {
 }
 
 @media (max-width: 400px) {
+  /*狭い画面では「地図を閉じる」を「閉じる」にする（読み上げは元のまま）*/
+  .semai-kakusu {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .obi {
     gap: 0.4rem;
     padding: 0.5rem 0.6rem;
