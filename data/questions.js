@@ -122,7 +122,7 @@ const QUESTIONS = [
   },
   {
     id: 6,
-    photo: "data/photos/06_tatsumi.jpg",
+    photo: "data/photos/06_tatsumi.jpeg",
     lat: 36.558000,
     lng: 136.667600,
     name: "辰巳用水",
