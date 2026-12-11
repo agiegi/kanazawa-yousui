@@ -1,0 +1,8 @@
+#サイトに要らないものはイメージに入れない
+.git
+.github
+.vscode
+Dockerfile
+compose.yaml
+.dockerignore
+README.md
