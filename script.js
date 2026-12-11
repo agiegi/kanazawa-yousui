@@ -19,7 +19,8 @@ const joutai = {
   genten: 0,           //今の問題でヒントによって引かれる点数
   pinKaisuu: 0,        //今の問題でピンを置いた回数（予備測定の操作回数に使える）
   hajimari: 0,         //今の問題を出した時刻
-  kotaeta: false       //決定を押したか. 二度押しを防ぐ
+  kotaeta: false,      //決定を押したか. 二度押しを防ぐ
+  mode: "chizu"        //"chizu"＝地図で当てる, "gps"＝現地で探す
 };
 
 let chizu = null;          //出題画面の地図
@@ -76,7 +77,7 @@ function gamenWoHyouji(id) {
   }
   toru(id).classList.add("active");
   document.body.dataset.gamen = id;
-  toru("shinkou").hidden = (id === "gamen-top");
+  toru("shinkou").hidden = (id === "gamen-top" || joutai.mode === "gps");
   window.scrollTo(0, 0);
 }
 
@@ -163,7 +164,15 @@ function chizuWoTsukuru(id) {
 function chizuWoYoui() {
   if (chizu === null) {
     chizu = chizuWoTsukuru("map");
-    chizu.on("click", function (e) { pinWoTateru(e.latlng); });
+    chizu.on("click", function (e) {
+      if (joutai.mode === "gps") {
+        if (gps.test) {
+          gpsIchiWoUkeru({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: 5 } });
+        }
+        return;
+      }
+      pinWoTateru(e.latlng);
+    });
     //キーボードでは, 矢印で地図を動かして Enter で真ん中にピンを立てる
     chizu.getContainer().addEventListener("keydown", function (e) {
       if (e.target !== chizu.getContainer()) {
@@ -171,6 +180,13 @@ function chizuWoYoui() {
       }
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
+        if (joutai.mode === "gps") {
+          if (gps.test) {
+            const c = chizu.getCenter();
+            gpsIchiWoUkeru({ coords: { latitude: c.lat, longitude: c.lng, accuracy: 5 } });
+          }
+          return;
+        }
         pinWoTateru(chizu.getCenter());
       }
     });
@@ -332,7 +348,6 @@ function fudaWoTojiru(fudaId, botanId, modosu) {
 
 //スマホで地図を開く時は画面を上下（横向きなら左右）に分けて, 写真を見ながらピンを立てられるようにする
 function chizuWoHiraku() {
-  fudaWoTojiru("hint-panel", "btn-hint", false);
   fudaWoHiraku("chizu-panel", "btn-chizu");
   toru("gamen-game").classList.add("chizu-hiraita");
   chizu.invalidateSize();
@@ -357,7 +372,6 @@ function hintWoKirikae() {
   if (toru("hint-panel").classList.contains("hiraita")) {
     fudaWoTojiru("hint-panel", "btn-hint", true);
   } else {
-    chizuWoTojiru(false);
     fudaWoHiraku("hint-panel", "btn-hint");
     if (sumahoKa()) {
       toru("btn-hint-tojiru").focus();
@@ -531,6 +545,7 @@ function hintWoTsukau(key) {
       li.appendChild(chuu);
     }
     toru("hint-list").appendChild(li);
+    li.scrollIntoView({ block: "nearest" });
   }
 
   seHint();
@@ -540,6 +555,8 @@ function hintWoTsukau(key) {
 //---- ゲーム開始 ----
 function gameWoHajimeru() {
   audioWoYoui();
+  gpsWoTomeru();
+  modeWoKaeru("chizu");
   enshutsuNo = enshutsuNo + 1;
   joutai.bangou = 0;
   joutai.kiroku = [];
@@ -558,16 +575,23 @@ function mondaiWoHyouji() {
   const mondai = QUESTIONS[joutai.bangou];
   const bangouMoji = "第" + (joutai.bangou + 1) + "問";
 
-  toru("game-midashi").textContent = bangouMoji + " この用水はどこ?";
+  const toi = (joutai.mode === "gps") ? "この用水を探そう" : "この用水はどこ?";
+  toru("game-midashi").textContent = bangouMoji + " " + toi;
+  toru("round-toi").textContent = toi;
 
   //写真. 周りは同じ写真をぼかして埋める. ファイルが無ければ文字だけ出す
   const shashin = toru("photo");
   const nashi = toru("photo-missing");
+  const credit = toru("game-credit");
   shashin.hidden = false;
   nashi.hidden = true;
+  credit.hidden = false;
+  credit.textContent = shuttenWoKaku(mondai);
   shashin.onerror = function () {
     shashin.hidden = true;
     nashi.hidden = false;
+    credit.hidden = true;            //写真が無い時は出典も出さない
+    console.warn("写真が見つかりません: " + mondai.photo);
   };
   shashin.src = mondai.photo;
   shashin.alt = bangouMoji + "の写真";
@@ -584,7 +608,7 @@ function mondaiWoHyouji() {
   }
   const kettei = toru("btn-decide");
   kettei.disabled = true;
-  kettei.textContent = "地図にピンを立ててください";
+  kettei.textContent = "ピンを立ててください";
   toru("btn-chizu-moji").textContent = "地図を開く";
   chizuWoTojiru(false);
   fudaWoTojiru("hint-panel", "btn-hint", false);
@@ -703,7 +727,7 @@ function kekkaWoHyouji(kekka) {
 
   toru("result-name").textContent = mondai.name;
   toru("result-hint").textContent = mondai.hint;
-  toru("result-credit").textContent = PHOTO_CREDIT;
+  toru("result-credit").textContent = shuttenWoKaku(mondai);
   toru("btn-next").textContent = (joutai.bangou === QUESTIONS.length - 1) ? "結果発表を見る" : "次の問題へ";
 
   gamenWoHyouji("gamen-kekka");
@@ -802,6 +826,10 @@ function kazuWoAgeru(el, owari, kono) {
 
 //---- 次へ ----
 function tsugiHe() {
+  if (joutai.mode === "gps") {
+    ichiranWoHyouji();
+    return;
+  }
   enshutsuNo = enshutsuNo + 1;     //途中の演出を止める
   joutai.bangou = joutai.bangou + 1;
   if (joutai.bangou < QUESTIONS.length) {
@@ -971,10 +999,425 @@ function furuiCopy(bun) {
   return ok;
 }
 
+//---- 現地で探す（GPS） ----
+//写真とヒントを頼りに本物の用水まで歩き, 正解の地点の近くに入ったら到着にする.
+//位置情報はこの端末の中で判定に使うだけで, どこにも送らない.
+const GPS_KIROKU = "yousui-geo-gps";   //見つけた記録を覚えておく名前（localStorage）
+
+const gps = {
+  kansi: null,        //watchPosition の番号. 止める時に使う
+  ichi: null,         //今の位置 { lat, lng, seido }. seido は誤差の目安（m）
+  maru: null,         //地図の上の自分の位置
+  wa: null,           //誤差の円
+  renzoku: 0,         //続けて範囲に入った回数. GPSのぶれで到着にならないよう2回続けて確かめる
+  test: false,        //テスト用. 地図を押した所を今の位置にする
+  mae: "",            //前に読み上げた状態. 同じことを何度も読ませない為
+  matsu: null,        //位置が来るのを待つタイマー
+  akirameMae: false,  //あきらめるを1回押したか
+  keshiMae: false     //記録を消すを1回押したか
+};
+
+function modeWoKaeru(mode) {
+  joutai.mode = mode;
+  document.body.dataset.mode = mode;
+}
+
+//到着の範囲. 問題に hankei があればそちら, 無ければ questions.js の GPS_HANKEI
+function gpsHankei(mondai) {
+  if (typeof mondai.hankei === "number") {
+    return mondai.hankei;
+  }
+  return (typeof GPS_HANKEI === "number") ? GPS_HANKEI : 50;
+}
+
+function gpsSeidoJougen() {
+  return (typeof GPS_SEIDO_JOUGEN === "number") ? GPS_SEIDO_JOUGEN : 50;
+}
+
+//見つけた記録. 読めない環境では覚えないだけで, 遊ぶことはできる
+function gpsKirokuWoYomu() {
+  try {
+    return JSON.parse(localStorage.getItem(GPS_KIROKU)) || {};
+  } catch (e) {
+    return {};
+  }
+}
+function gpsKirokuWoKaku() {
+  try {
+    localStorage.setItem(GPS_KIROKU, JSON.stringify(gpsKiroku));
+  } catch (e) {
+    //覚えられなくても遊べるので何もしない
+  }
+}
+let gpsKiroku = gpsKirokuWoYomu();
+
+//かかった時間を「12分30秒」のように書く
+function jikanWoKaku(byou) {
+  if (byou < 60) {
+    return byou + "秒";
+  }
+  const fun = Math.floor(byou / 60);
+  if (fun < 60) {
+    return fun + "分" + (byou % 60) + "秒";
+  }
+  return Math.floor(fun / 60) + "時間" + (fun % 60) + "分";
+}
+
+//注意の画面を出す
+function gpsChuuiWoHyouji() {
+  audioWoYoui();
+  modeWoKaeru("gps");
+  toru("gps-chui-error").hidden = true;
+  toru("btn-gps-test").hidden = (location.hash !== "#test");
+  gamenWoHyouji("gamen-gps-chui");
+  midashiNiIdou("gamen-gps-chui");
+}
+
+function gpsErrorWoDasu(bun) {
+  const el = toru("gps-chui-error");
+  el.textContent = bun;
+  el.hidden = false;
+  toru("btn-gps-test").hidden = false;   //位置が取れない時は, テスト用の遊び方を出す
+}
+
+//位置情報を使い始める. ブラウザが許可を聞いてくるのはここ
+function gpsWoHajimeru() {
+  gps.test = false;
+  if (!navigator.geolocation || !window.isSecureContext) {
+    gpsErrorWoDasu("この画面では位置情報が使えません. https で始まるページで開いてください.");
+    return;
+  }
+  gpsWoTomeru();
+  gps.kansi = navigator.geolocation.watchPosition(gpsIchiWoUkeru, gpsNoError, {
+    enableHighAccuracy: true, maximumAge: 5000, timeout: 20000
+  });
+  //いつまでも返事が来ない環境（埋め込みのページなど）の為の見張り
+  gps.matsu = window.setTimeout(function () {
+    if (gps.ichi === null && joutai.mode === "gps") {
+      gpsJoutaiWoKaku("位置がまだ取れていません. 外の空が見える所で少し待ってください");
+    }
+  }, 15000);
+  ichiranWoHyouji();
+}
+
+function gpsTestWoHajimeru() {
+  gpsWoTomeru();
+  gps.test = true;
+  gps.ichi = null;
+  ichiranWoHyouji();
+}
+
+function gpsWoTomeru() {
+  if (gps.kansi !== null) {
+    navigator.geolocation.clearWatch(gps.kansi);
+    gps.kansi = null;
+  }
+  if (gps.matsu !== null) {
+    window.clearTimeout(gps.matsu);
+    gps.matsu = null;
+  }
+}
+
+function gpsNoError(e) {
+  if (e.code === 1) {
+    //許可されなかった. 注意の画面に戻って, 設定を直す方法を出す
+    gpsWoTomeru();
+    gamenWoHyouji("gamen-gps-chui");
+    gpsErrorWoDasu("位置情報の利用が許可されませんでした. ブラウザやスマホの設定でこのページに位置情報を許可してから, もう一度押してください.");
+    midashiNiIdou("gamen-gps-chui");
+    return;
+  }
+  gpsJoutaiWoKaku("位置が取れていません. 外の空が見える所で少し待ってください");
+}
+
+//新しい位置が来た時. 地図と札を書き直して, 到着したかを調べる
+function gpsIchiWoUkeru(pos) {
+  gps.ichi = { lat: pos.coords.latitude, lng: pos.coords.longitude, seido: pos.coords.accuracy };
+  gpsIchiWoKaku();
+  toutatsuWoShiraberu();
+}
+
+function gpsIchiWoKaku() {
+  toru("gps-seido").textContent = gps.test
+    ? "テスト中"
+    : (gps.ichi === null ? "探しています" : "±" + Math.round(gps.ichi.seido) + "m");
+  if (chizu === null || gps.ichi === null) {
+    return;
+  }
+  const basho = [gps.ichi.lat, gps.ichi.lng];
+  if (gps.maru === null) {
+    gps.wa = L.circle(basho, {
+      radius: gps.ichi.seido, interactive: false,
+      color: "#2b8fb0", weight: 1, fillColor: "#5cc0d4", fillOpacity: 0.15
+    }).addTo(chizu);
+    gps.maru = L.circleMarker(basho, {
+      radius: 8, interactive: false,
+      color: "#ffffff", weight: 3, fillColor: "#1f7fa8", fillOpacity: 1
+    }).addTo(chizu);
+  } else {
+    gps.wa.setLatLng(basho).setRadius(gps.ichi.seido);
+    gps.maru.setLatLng(basho);
+  }
+}
+
+//探している間の状態を書く. 変わった時だけ読み上げる
+function gpsJoutaiWoKaku(bun) {
+  toru("gps-joutai").textContent = bun;
+  if (bun !== gps.mae) {
+    gps.mae = bun;
+    if (document.body.dataset.gamen === "gamen-game") {
+      oshirase(bun);
+    }
+  }
+}
+
+//正解の範囲に入ったか. 正解までの距離は画面に出さない（出すと答えになってしまう為）
+function toutatsuWoShiraberu() {
+  if (joutai.mode !== "gps" || document.body.dataset.gamen !== "gamen-game" || joutai.kotaeta) {
+    return;
+  }
+  if (gps.ichi === null) {
+    gpsJoutaiWoKaku(gps.test ? "テスト中: 地図を押した所が今いる位置になります" : "位置を探しています");
+    return;
+  }
+  if (gps.ichi.seido > gpsSeidoJougen()) {
+    gps.renzoku = 0;
+    gpsJoutaiWoKaku("位置のずれが大きい（±" + Math.round(gps.ichi.seido) + "m）. 外の空が見える所で少し待ってください");
+    return;
+  }
+  const mondai = QUESTIONS[joutai.bangou];
+  const kyori = kyoriWoMotomeru(gps.ichi.lat, gps.ichi.lng, mondai.lat, mondai.lng);
+  if (kyori <= gpsHankei(mondai)) {
+    gps.renzoku = gps.renzoku + 1;
+    if (gps.test || gps.renzoku >= 2) {
+      toutatsuSuru(kyori);
+      return;
+    }
+  } else {
+    gps.renzoku = 0;
+  }
+  gpsJoutaiWoKaku(gps.test
+    ? "テスト中: 地図を押した所が今いる位置になります"
+    : "まだ着いていません. 写真とヒントを頼りに探してください");
+}
+
+//到着. 1000点からヒントの分を引く. かかった時間は記録だけ
+function toutatsuSuru(kyori) {
+  joutai.kotaeta = true;
+  const mondai = QUESTIONS[joutai.bangou];
+  const kekka = gpsKekkaWoTsukuru(mondai, kyori, Math.max(0, 1000 - joutai.genten), true);
+  const mae = gpsKiroku[mondai.id];
+  if (!mae || mae.akirameta || mae.tokuten < kekka.tokuten) {
+    gpsKiroku[mondai.id] = { tokuten: kekka.tokuten, byou: kekka.byou, hintKazu: kekka.hintKazu, akirameta: false };
+    gpsKirokuWoKaku();
+  }
+  if (navigator.vibrate) {
+    navigator.vibrate([120, 60, 120]);
+  }
+  seOwari();
+  gpsKekkaWoHyouji(kekka);
+}
+
+//あきらめる. 押し間違いを防ぐ為, 2回押した時だけあきらめる
+function akirameru() {
+  const b = toru("btn-akirameru");
+  if (joutai.kotaeta) {
+    return;
+  }
+  if (!gps.akirameMae) {
+    gps.akirameMae = true;
+    b.textContent = "もう一度押すとあきらめる";
+    window.setTimeout(function () {
+      gps.akirameMae = false;
+      b.textContent = "あきらめる";
+    }, 3000);
+    return;
+  }
+  joutai.kotaeta = true;
+  const mondai = QUESTIONS[joutai.bangou];
+  const kyori = (gps.ichi === null) ? 0 : kyoriWoMotomeru(gps.ichi.lat, gps.ichi.lng, mondai.lat, mondai.lng);
+  const kekka = gpsKekkaWoTsukuru(mondai, kyori, 0, false);
+  if (!gpsKiroku[mondai.id]) {
+    gpsKiroku[mondai.id] = { tokuten: 0, byou: kekka.byou, hintKazu: kekka.hintKazu, akirameta: true };
+    gpsKirokuWoKaku();
+  }
+  seKekka(0);
+  gpsKekkaWoHyouji(kekka);
+}
+
+function gpsKekkaWoTsukuru(mondai, kyori, tokuten, toutatsu) {
+  return {
+    mondai: mondai,
+    kaitou: (gps.ichi === null) ? L.latLng(mondai.lat, mondai.lng) : L.latLng(gps.ichi.lat, gps.ichi.lng),
+    kyori: kyori,
+    kihonTen: 1000,
+    genten: joutai.genten,
+    hintKazu: joutai.tsukattaHint.length,
+    tokuten: tokuten,
+    byou: Math.round((performance.now() - joutai.hajimari) / 1000),
+    toutatsu: toutatsu
+  };
+}
+
+//到着とあきらめた時の結果. 地図で当てる時の結果画面を使い回す
+function gpsKekkaWoHyouji(kekka) {
+  const mondai = kekka.mondai;
+  const bangouMoji = "第" + (joutai.bangou + 1) + "問";
+  chizuWoTojiru(false);
+  fudaWoTojiru("hint-panel", "btn-hint", false);
+
+  toru("kekka-midashi").textContent = bangouMoji + (kekka.toutatsu ? "に到着" : "の答え");
+  const hyouka = toru("kekka-hyouka");
+  hyouka.textContent = kekka.toutatsu ? "◎ 到着" : "△ あきらめた";
+  hyouka.className = "hyouka " + (kekka.toutatsu ? "chikai" : "tooi");
+  toru("kekka-tokuten").textContent = "0";
+  toru("kekka-tokuten-yomi").textContent = kekka.tokuten + "点";
+  if (kekka.toutatsu) {
+    toru("result-distance").textContent = "見つけるまで" + jikanWoKaku(kekka.byou);
+  } else if (gps.ichi !== null) {
+    toru("result-distance").textContent = "今いる所から正解まで" + kyoriWoKaku(kekka.kyori);
+  } else {
+    toru("result-distance").textContent = "正解は地図の旗の所";
+  }
+  toru("result-breakdown").textContent = (kekka.genten === 0 || !kekka.toutatsu)
+    ? (kekka.hintKazu === 0 ? "ヒントなし" : "ヒント" + kekka.hintKazu + "個")
+    : "到着1000点 − ヒント" + kekka.hintKazu + "個" + kekka.genten + "点";
+  const bou = toru("bou-tokuten");
+  const genten = toru("bou-genten");
+  bou.style.width = "0%";
+  genten.style.width = "0%";
+
+  toru("result-name").textContent = mondai.name;
+  toru("result-hint").textContent = mondai.hint;
+  toru("result-credit").textContent = shuttenWoKaku(mondai);
+  //あきらめた時は, 正解の場所へ行けるように地図のリンクを出す
+  toru("result-link").hidden = kekka.toutatsu;
+  toru("result-link-a").href = "https://www.google.com/maps?q=" + mondai.lat + "," + mondai.lng;
+  toru("btn-next").textContent = "ほかの用水を探す";
+
+  gamenWoHyouji("gamen-kekka");
+  midashiNiIdou("gamen-kekka");
+  oshirase(kekka.toutatsu
+    ? bangouMoji + "に到着. " + kekka.tokuten + "点. ここは" + mondai.name + "."
+    : bangouMoji + "の答えは" + mondai.name + ".");
+
+  enshutsuNo = enshutsuNo + 1;
+  const kono = enshutsuNo;
+  kekkaChizuWoHyouji(kekka, kono, function () {
+    kazuWoAgeru(toru("kekka-tokuten"), kekka.tokuten, kono);
+    bou.style.width = (kekka.tokuten / 10) + "%";
+    if (kekka.toutatsu) {
+      genten.style.width = (Math.min(kekka.genten, 1000) / 10) + "%";
+    }
+  });
+}
+
+//問題の一覧. 好きな問題を選んで探しに行く. 見つけた問題は名前も出す
+function ichiranWoHyouji() {
+  enshutsuNo = enshutsuNo + 1;
+  const waku = toru("gps-cards");
+  waku.replaceChildren();
+  let mitsuketa = 0;
+  let goukei = 0;
+  QUESTIONS.forEach(function (m, i) {
+    const k = gpsKiroku[m.id];
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "gps-card";
+    const e = document.createElement("span");
+    e.className = "gps-card-e";
+    const img = document.createElement("img");
+    img.alt = "";
+    img.loading = "lazy";
+    img.onerror = function () {
+      img.remove();
+      e.textContent = "写真なし";
+    };
+    img.src = m.photo;
+    e.appendChild(img);
+    const mei = document.createElement("span");
+    mei.className = "gps-card-mei";
+    const joutaiMoji = document.createElement("span");
+    joutaiMoji.className = "gps-card-joutai";
+    if (k && !k.akirameta) {
+      b.classList.add("sumi");
+      mei.textContent = "第" + (i + 1) + "問 " + m.name;
+      joutaiMoji.textContent = "到着 " + k.tokuten + "点";
+      mitsuketa = mitsuketa + 1;
+      goukei = goukei + k.tokuten;
+    } else {
+      mei.textContent = "第" + (i + 1) + "問";
+      joutaiMoji.textContent = (k && k.akirameta) ? "あきらめた" : "まだ";
+    }
+    b.append(e, mei, joutaiMoji);
+    b.addEventListener("click", function () { gpsMondaiWoHiraku(i); });
+    waku.appendChild(b);
+  });
+  toru("gps-matome").textContent = "見つけた用水 " + mitsuketa + "/" + QUESTIONS.length + " 合計" + goukei + "点";
+  toru("gps-test-chuu").hidden = !gps.test;
+  gpsIchiWoKaku();
+  gamenWoHyouji("gamen-gps-ichiran");
+  midashiNiIdou("gamen-gps-ichiran");
+}
+
+//問題を選んで探し始める. 写真とヒントと地図は, 地図で当てる時と同じ画面を使う
+function gpsMondaiWoHiraku(i) {
+  joutai.bangou = i;
+  gps.renzoku = 0;
+  gps.akirameMae = false;
+  gps.mae = "";
+  toru("btn-akirameru").textContent = "あきらめる";
+  gamenWoHyouji("gamen-game");
+  chizuWoYoui();
+  mondaiWoHyouji();
+  if (gps.ichi !== null) {
+    chizu.setView([gps.ichi.lat, gps.ichi.lng], 15, { animate: false });
+  }
+  gpsIchiWoKaku();
+  toutatsuWoShiraberu();
+}
+
+function genzaichiNiModosu() {
+  if (gps.ichi !== null) {
+    chizu.setView([gps.ichi.lat, gps.ichi.lng], Math.max(chizu.getZoom(), 15));
+  }
+}
+
+//記録を消す. これも2回押した時だけ
+function gpsKirokuWoKesu() {
+  const b = toru("btn-gps-keshi");
+  if (!gps.keshiMae) {
+    gps.keshiMae = true;
+    b.textContent = "もう一度押すと消える";
+    window.setTimeout(function () {
+      gps.keshiMae = false;
+      b.textContent = "記録を消す";
+    }, 3000);
+    return;
+  }
+  gps.keshiMae = false;
+  b.textContent = "記録を消す";
+  gpsKiroku = {};
+  gpsKirokuWoKaku();
+  ichiranWoHyouji();
+  oshirase("見つけた記録を消しました");
+}
+
+function gpsWoOwaru() {
+  gpsWoTomeru();
+  gps.test = false;
+  modeWoKaeru("chizu");
+  gamenWoHyouji("gamen-top");
+  midashiNiIdou("gamen-top");
+}
+
 //---- 写真の出典表示 ----
-//questions.js の PHOTO_CREDIT を1か所直せば, 3つの画面に反映される
+//questions.js の PHOTO_CREDIT を1か所直せば, 3つの画面に反映される.
+//自分たちで撮った写真など, 問題ごとに出典が違う時は, その問題に credit: "写真: …" を書けばそちらが出る
+function shuttenWoKaku(mondai) {
+  return mondai.credit || PHOTO_CREDIT;
+}
 toru("top-credit").textContent = PHOTO_CREDIT;
-toru("game-credit").textContent = PHOTO_CREDIT;
 
 //---- ボタンの登録 ----
 toru("btn-start").addEventListener("click", gameWoHajimeru);
@@ -993,14 +1436,25 @@ document.addEventListener("keydown", function (e) {
   if (e.key !== "Escape" || document.body.dataset.gamen !== "gamen-game") {
     return;
   }
-  fudaWoTojiru("hint-panel", "btn-hint", true);
-  if (sumahoKa()) {
+  if (toru("hint-panel").classList.contains("hiraita")) {
+    fudaWoTojiru("hint-panel", "btn-hint", true);
+  } else if (sumahoKa()) {
     chizuWoTojiru(true);
   }
 });
+toru("btn-gps").addEventListener("click", gpsChuuiWoHyouji);
+toru("btn-gps-hajimeru").addEventListener("click", gpsWoHajimeru);
+toru("btn-gps-test").addEventListener("click", gpsTestWoHajimeru);
+toru("btn-gps-top").addEventListener("click", gpsWoOwaru);
+toru("btn-gps-owari").addEventListener("click", gpsWoOwaru);
+toru("btn-gps-keshi").addEventListener("click", gpsKirokuWoKesu);
+toru("btn-gps-modoru").addEventListener("click", ichiranWoHyouji);
+toru("btn-akirameru").addEventListener("click", akirameru);
+toru("btn-genzaichi").addEventListener("click", genzaichiNiModosu);
 shashinNoSousaWoTsukeru();
 
 //最初はトップ画面
+modeWoKaeru("chizu");
 shikumiWoHyouji();
 onseiBotanWoHyouji();
 gamenWoHyouji("gamen-top");

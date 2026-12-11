@@ -12,7 +12,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css">
+<!--?v= の数字は, ファイルを直して上げ直す度に変える. スマホに古いファイルが残って更新が出ないのを防ぐ-->
+<link rel="stylesheet" href="style.css?v=2026121101">
 </head>
 <body>
 
@@ -21,9 +22,11 @@
   <p class="obi-mei">金沢用水ジオゲッサー</p>
   <div id="shinkou" class="shinkou" hidden>
     <ol id="suiro" class="suiro" aria-label="進み具合"></ol>
-    <p class="hud-fuda"><span class="hud-label">問題</span><strong id="shinkou-bangou">1/10</strong></p>
+    <p class="hud-fuda"><span class="hud-label">問題</span><strong id="shinkou-bangou">1/5</strong></p>
     <p class="hud-fuda"><span class="hud-label">合計</span><strong id="goukei">0</strong><span class="hud-tani">点</span></p>
   </div>
+  <button id="btn-gps-modoru" class="btn-oto btn-gps-modoru" type="button">一覧に戻る</button>
+  <p id="gps-fuda" class="hud-fuda gps-fuda"><span class="hud-label">位置</span><strong id="gps-seido">探しています</strong></p>
   <button id="btn-oto" class="btn-oto" type="button" aria-pressed="true">
     <svg class="oto-e" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="oto-nami" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="oto-batsu" d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     <span class="oto-namae">効果音</span><span class="oto-joutai" aria-hidden="true">あり</span>
@@ -53,9 +56,10 @@
     </div>
     <div class="hero-naka">
       <h1 id="top-midashi" class="top-midashi" tabindex="-1" data-midashi><span>金沢用水</span><span>ジオゲッサー</span></h1>
-      <p class="lead">写真に写った用水がどこを流れているか, 地図の上で当てるゲームです. <span class="nowrap">全<span class="mondai-suu">10</span>問.</span> 正解に近いほど高い点が入ります.</p>
+      <p class="lead">写真に写った用水がどこを流れているか, 地図の上で当てるゲームです. <span class="nowrap">全<span class="mondai-suu">5</span>問.</span> 正解に近いほど高い点が入ります.</p>
       <div class="top-hajime">
     <button id="btn-start" class="btn-shu btn-start" type="button">ゲームを始める</button>
+        <button id="btn-gps" class="btn-fuku btn-gps" type="button">現地で探す（GPS）</button>
       </div>
     </div>
   </div>
@@ -72,6 +76,11 @@
     </ol>
   </section>
 
+  <section class="top-setsu" aria-labelledby="genchi">
+    <h2 id="genchi">現地で探す（GPS）</h2>
+    <p>出された写真とヒントを頼りに, 本物の用水まで歩いて行くモードです. 正解の場所に近づくと, スマホの位置情報で自動で到着になります. 到着すると1000点で, 使ったヒントの分だけ引かれます.</p>
+  </section>
+
   <section class="top-setsu" aria-labelledby="shikumi">
     <h2 id="shikumi">点数のしくみ</h2>
     <div class="shikumi">
@@ -86,7 +95,7 @@
         <tbody id="hyou-hint"></tbody>
       </table>
     </div>
-    <p class="hosoku">1問1000点, 全<span class="mondai-suu">10</span>問で<span id="manten-moji">10000</span>点満点. ヒントを使っても0点より下がりません.</p>
+    <p class="hosoku">1問1000点, 全<span class="mondai-suu">5</span>問で<span id="manten-moji">5000</span>点満点. ヒントを使っても0点より下がりません.</p>
   </section>
 
   <section class="top-setsu" aria-labelledby="yousui-ni-tsuite">
@@ -109,7 +118,7 @@
   <div id="shashin-butai" class="shashin-butai">
     <div id="shashin-bokashi" class="shashin-bokashi" aria-hidden="true"></div>
     <img id="photo" alt="" width="670" height="445" draggable="false">
-    <div id="photo-missing" class="photo-missing" hidden>写真を読み込めませんでした</div>
+    <div id="photo-missing" class="photo-missing" hidden><p class="photo-missing-moji">この問題の写真はまだありません</p><p class="hosoku">ヒントを頼りに当ててみてください</p></div>
   </div>
   <div class="zoom-botan" role="group" aria-label="写真の拡大">
     <button id="btn-zoom-in" class="btn-hud btn-maru" type="button" aria-label="写真を拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -135,10 +144,11 @@
       <h2 id="hint-midashi" class="hint-midashi">ヒント</h2>
       <button id="btn-hint-tojiru" class="btn-tojiru" type="button">閉じる</button>
     </div>
-    <p class="hosoku">開くとこの問題の点が減ります. この問題で取れるのは最高<strong id="jougen">1000</strong>点</p>
-    <div id="hint-buttons" class="hint-buttons"></div>
+    <!--開いたヒントを先に出す. 地図と並べて読む時に探さなくて済むように-->
     <ul id="hint-list" class="hint-list" aria-live="polite"></ul>
     <div id="hint-photos" class="hint-photos"></div>
+    <p class="hosoku">開くとこの問題の点が減ります. この問題で取れるのは最高<strong id="jougen">1000</strong>点</p>
+    <div id="hint-buttons" class="hint-buttons"></div>
   </section>
 
   <!--地図. PCでは右下の小窓（マウスを乗せると大きくなる）, スマホでは下から出る-->
@@ -147,18 +157,21 @@
       <div id="map" class="chizu" role="application" aria-roledescription="地図" aria-label="撮影場所を当てる地図" aria-describedby="map-key"></div>
       <div class="juuji" aria-hidden="true"></div>
       <button id="btn-chizu-ookisa" class="btn-hud btn-chizu-ookisa" type="button" aria-pressed="false">地図を大きく</button>
+      <button id="btn-genzaichi" class="btn-hud btn-genzaichi gps-nomi" type="button">現在地</button>
       <p id="map-key" class="key-tip">矢印キーで地図を動かし, +と−で拡大縮小, Enterで地図の真ん中にピンを立てます</p>
     </div>
+    <p id="gps-joutai" class="gps-joutai gps-nomi">位置を探しています</p>
     <div class="kettei-obi">
-      <button id="btn-chizu-tojiru" class="btn-fuku btn-chizu-tojiru" type="button">地図を閉じる</button>
-      <button id="btn-decide" class="btn-shu btn-decide" type="button" disabled>地図にピンを立ててください</button>
+      <button id="btn-chizu-tojiru" class="btn-fuku btn-chizu-tojiru" type="button"><span class="semai-kakusu">地図を</span>閉じる</button>
+      <button id="btn-decide" class="btn-shu btn-decide chizu-nomi" type="button" disabled>ピンを立ててください</button>
+      <button id="btn-akirameru" class="btn-fuku btn-akirameru gps-nomi" type="button">あきらめる</button>
     </div>
   </section>
 
   <!--問題の始まりに一瞬だけ出す札-->
   <div id="round-fuda" class="round-fuda" aria-hidden="true">
     <p id="round-bangou" class="round-bangou">第1問</p>
-    <p class="round-toi">この用水はどこ?</p>
+    <p id="round-toi" class="round-toi">この用水はどこ?</p>
   </div>
 </section>
 
@@ -167,7 +180,7 @@
   <div class="kekka-chizu-waku">
     <div id="result-map" class="chizu" aria-label="あなたのピンと正解の場所を結んだ地図"></div>
     <ul class="hanrei">
-      <li><svg viewBox="0 0 28 40" aria-hidden="true"><path d="M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z" fill="#14283f" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg>あなたのピン</li>
+      <li><svg viewBox="0 0 28 40" aria-hidden="true"><path d="M14 39S2 23.5 2 13.5a12 12 0 0 1 24 0C26 23.5 14 39 14 39z" fill="#14283f" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="4.5" fill="#fff"/></svg><span class="chizu-nomi">あなたのピン</span><span class="gps-nomi">あなたの位置</span></li>
       <li><svg viewBox="0 0 28 40" aria-hidden="true"><path d="M5 39V3" stroke="#14283f" stroke-width="2.5"/><path d="M5 4h21l-5 7 5 7H5z" fill="#8e2433" stroke="#fff" stroke-width="1.5"/></svg>正解の場所</li>
     </ul>
   </div>
@@ -185,6 +198,7 @@
     <article class="kaisetsu" aria-labelledby="result-name">
       <h2 id="result-name" class="kaisetsu-mei"></h2>
       <p id="result-hint"></p>
+      <p id="result-link" class="result-link" hidden><a id="result-link-a" href="#" target="_blank" rel="noopener">Googleマップで正解の場所を開く</a></p>
       <p id="result-credit" class="credit"></p>
     </article>
 
@@ -205,7 +219,7 @@
       <h1 id="saishu-midashi" class="kekka-midashi" tabindex="-1" data-midashi>結果発表</h1>
       <p id="final-shougou" class="shougou"></p>
     </div>
-    <p class="tokuten-ookii"><span id="final-score" aria-hidden="true">0</span><span id="final-score-yomi" class="sr-only"></span><span class="ten" aria-hidden="true">/ <span id="final-manten">10000</span>点</span></p>
+    <p class="tokuten-ookii"><span id="final-score" aria-hidden="true">0</span><span id="final-score-yomi" class="sr-only"></span><span class="ten" aria-hidden="true">/ <span id="final-manten">5000</span>点</span></p>
     <div class="tokuten-bou" aria-hidden="true"><span id="bou-goukei" class="bou-tokuten"></span></div>
     <p id="final-comment" class="final-comment"></p>
 
@@ -228,14 +242,54 @@
   </div>
 </section>
 
+<!--⑤現地で探す: 始める前の注意-->
+<section id="gamen-gps-chui" class="gamen gamen-gps" aria-labelledby="gps-chui-midashi">
+  <div class="gps-naka">
+    <h1 id="gps-chui-midashi" class="gps-midashi" tabindex="-1" data-midashi>現地で探す</h1>
+    <p class="lead">写真とヒントを頼りに, 本物の用水まで歩いて行くモードです. 正解の場所の近くに着くと, スマホの位置情報で自動で到着になります.</p>
+    <ul class="gps-list">
+      <li>到着すると1000点. 使ったヒントの分だけ引かれる. あきらめると0点.</li>
+      <li>かかった時間は記録するが, 点数には入らない. 急がなくていい.</li>
+      <li>見つけた記録はこの端末に残るので, 何日かに分けて回れる.</li>
+    </ul>
+    <h2 class="gps-chuui-midashi">出かける前に</h2>
+    <ul class="gps-list gps-chuui">
+      <li>歩きながら画面を見ない. 確かめる時は立ち止まる.</li>
+      <li>用水や川に近づきすぎない. 柵の中や私有地には入らない.</li>
+      <li>車や自転車に気をつける. 暗い時間や雪の日は出かけない.</li>
+    </ul>
+    <p class="hosoku">位置情報はこの端末の中で到着の判定に使うだけで, どこにも送らない.</p>
+    <p id="gps-chui-error" class="gps-error" role="alert" hidden></p>
+    <div class="gps-botan">
+      <button id="btn-gps-hajimeru" class="btn-shu" type="button">位置情報を使って始める</button>
+      <button id="btn-gps-test" class="btn-fuku" type="button" hidden>位置情報を使わずに試す（テスト用）</button>
+      <button id="btn-gps-top" class="btn-fuku" type="button">トップに戻る</button>
+    </div>
+  </div>
+</section>
+
+<!--⑥現地で探す: 問題の一覧. 好きな問題から探しに行ける-->
+<section id="gamen-gps-ichiran" class="gamen gamen-gps" aria-labelledby="gps-ichiran-midashi">
+  <div class="gps-naka gps-naka-hiroi">
+    <h1 id="gps-ichiran-midashi" class="gps-midashi" tabindex="-1" data-midashi>どの用水を探す?</h1>
+    <p id="gps-matome" class="gps-matome"></p>
+    <p id="gps-test-chuu" class="hosoku" hidden>テスト中: 探す画面で地図を押した所が, 今いる位置になります.</p>
+    <div id="gps-cards" class="gps-cards"></div>
+    <div class="gps-botan">
+      <button id="btn-gps-owari" class="btn-fuku" type="button">トップに戻る</button>
+      <button id="btn-gps-keshi" class="btn-fuku" type="button">記録を消す</button>
+    </div>
+  </div>
+</section>
+
 </main>
 
 <!--読み上げソフトへのお知らせ. 画面には出ない-->
 <p id="oshirase" class="sr-only" role="status" aria-live="polite"></p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="data/questions.js"></script>
-<script src="sound.js"></script>
-<script src="script.js"></script>
+<script src="data/questions.js?v=2026121101"></script>
+<script src="sound.js?v=2026121101"></script>
+<script src="script.js?v=2026121101"></script>
 </body>
 </html>

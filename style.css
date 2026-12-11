@@ -254,7 +254,7 @@ a {
   clip: rect(0 0 0 0);
 }
 
-/*進み具合. 1本の水路に10の水門が並んでいる形*/
+/*進み具合. 1本の水路に5つの水門が並んでいる形*/
 .suiro {
   display: flex;
   align-items: center;
@@ -264,21 +264,21 @@ a {
 }
 .suiro li {
   position: relative;
-  width: 0.75rem;
-  height: 0.75rem;
+  width: 0.875rem;
+  height: 0.875rem;
   border-radius: 50%;
   background: #34465f;
   border: 2px solid #34465f;
 }
 .suiro li + li {
-  margin-left: 0.6rem;
+  margin-left: 1rem;
 }
 .suiro li + li::before {
   content: "";
   position: absolute;
   top: 50%;
   right: 100%;
-  width: 0.7rem;
+  width: 1.125rem;
   height: 2px;
   margin-right: 1px;
   background: #34465f;
@@ -322,7 +322,7 @@ a {
   cursor: pointer;
   white-space: nowrap;
 }
-.shinkou:not([hidden]) + .btn-oto {
+.shinkou:not([hidden]) ~ .btn-oto {
   margin-left: 0;
 }
 .oto-e {
@@ -447,6 +447,10 @@ body[data-gamen="gamen-game"] .obi {
   text-shadow: 0 1px 12px rgba(12, 21, 36, 0.95);
 }
 .top-hajime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
   margin-top: 2rem;
 }
 .btn-start {
@@ -606,9 +610,19 @@ body[data-gamen="gamen-game"] .obi {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.35rem;
+  padding: 1rem;
+  text-align: center;
   color: var(--moji-usui);
+  background: var(--ai);
+}
+.photo-missing-moji {
+  font-family: var(--dai-f);
+  font-size: 1.25rem;
+  color: var(--moji);
 }
 .zoom-botan {
   position: absolute;
@@ -1469,6 +1483,181 @@ body[data-gamen="gamen-game"] .obi {
   }
 }
 
+/*---- 現地で探す（GPS） ----*/
+/*モードで出すものを切り替える. 地図で当てる時だけ＝chizu-nomi, 現地の時だけ＝gps-nomi*/
+.gps-nomi,
+.btn-gps-modoru,
+.gps-fuda {
+  display: none;
+}
+body[data-mode="gps"] .chizu-nomi,
+body[data-mode="gps"] #shinkou {
+  display: none !important;
+}
+body[data-mode="gps"] .gps-joutai {
+  display: block;
+}
+body[data-mode="gps"] .btn-akirameru,
+body[data-mode="gps"] .btn-genzaichi {
+  display: inline-flex;
+}
+body[data-mode="gps"] .hanrei .gps-nomi {
+  display: inline;
+}
+body[data-mode="gps"][data-gamen="gamen-game"] .btn-gps-modoru,
+body[data-mode="gps"][data-gamen="gamen-kekka"] .btn-gps-modoru {
+  display: inline-flex;
+}
+body[data-mode="gps"][data-gamen="gamen-game"] .gps-fuda,
+body[data-mode="gps"][data-gamen="gamen-gps-ichiran"] .gps-fuda {
+  display: flex;
+}
+.gps-fuda strong {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+/*探している間の状態. 写真の上でも読めるように札にする*/
+.gps-joutai {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--moji);
+  background: var(--hud);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+}
+.kettei-obi .btn-akirameru {
+  flex: 1;
+}
+.btn-genzaichi {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 1.75rem;
+  z-index: 3;
+  min-height: 2.5rem;
+  font-size: 0.875rem;
+}
+.result-link {
+  margin-top: 0.6rem;
+  font-weight: 700;
+}
+.result-link a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/*注意の画面と一覧の画面*/
+.gps-naka {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem calc(4rem + env(safe-area-inset-bottom));
+}
+.gps-naka-hiroi {
+  max-width: 64rem;
+}
+.gps-midashi {
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
+  margin-bottom: 0.75rem;
+}
+.gps-chuui-midashi {
+  margin-top: 1.75rem;
+  font-size: 1.25rem;
+  color: var(--kin);
+}
+.gps-list {
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.gps-list li {
+  position: relative;
+  margin-bottom: 0.5rem;
+  padding: 0.55rem 0.9rem 0.55rem 1.1rem;
+  background: var(--ai);
+  border-left: 3px solid var(--kin);
+  border-radius: 0 8px 8px 0;
+}
+/*注意は減点と同じ色で目立たせる*/
+.gps-chuui li {
+  border-left-color: var(--enji-akarui);
+}
+.gps-error {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  color: var(--moji);
+  background: rgba(255, 143, 155, 0.12);
+  border: 1px solid var(--enji-akarui);
+  border-radius: 8px;
+}
+.gps-botan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.gps-botan button {
+  flex: 1 1 14rem;
+}
+.gps-matome {
+  margin-bottom: 1rem;
+  font-family: var(--dai-f);
+  font-size: 1.125rem;
+  color: var(--kin);
+}
+.gps-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+.gps-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  color: var(--moji);
+  background: var(--ai);
+  border: 1px solid var(--sen);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.gps-card:hover {
+  border-color: var(--kin);
+}
+.gps-card-e {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 3 / 2;
+  font-size: 0.8125rem;
+  color: var(--moji-usui);
+  background: var(--ai2);
+}
+.gps-card-e img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gps-card-mei {
+  padding: 0.5rem 0.75rem 0;
+  font-family: var(--dai-f);
+}
+.gps-card-joutai {
+  padding: 0 0.75rem 0.65rem;
+  font-size: 0.8125rem;
+  color: var(--moji-usui);
+}
+/*見つけた用水は金の縁と金の字*/
+.gps-card.sumi {
+  border-color: var(--kin);
+}
+.gps-card.sumi .gps-card-joutai {
+  font-weight: 700;
+  color: var(--kin);
+}
+
 /*動きを減らす設定の人には, 数え上げや線の演出, 問題の札を出さない（script.js でも止めている）*/
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1479,13 +1668,6 @@ body[data-gamen="gamen-game"] .obi {
     scroll-behavior: auto !important;
   }
   .round-fuda.miseru {
-    display: none;
-  }
-}
-
-/*PCでも横幅が狭いと, 10の水門が札とぶつかるので隠す*/
-@media (min-width: 900px) and (max-width: 1100px) {
-  .suiro {
     display: none;
   }
 }
