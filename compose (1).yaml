@@ -1,9 +1,0 @@
-#開発用. docker compose up で http://localhost:8080 に開く
-services:
-  web:
-    build: .
-    ports:
-      - "8080:80"
-    #リポジトリをそのままつなぐので, ファイルを直したらブラウザを再読み込みするだけで反映される（作り直し不要）
-    volumes:
-      - ./:/usr/share/nginx/html:ro

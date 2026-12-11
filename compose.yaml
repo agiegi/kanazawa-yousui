@@ -4,6 +4,6 @@ services:
     build: .
     ports:
       - "8080:80"
-    #app/ をそのままつなぐので, ファイルを直したらブラウザを再読み込みするだけで反映される（作り直し不要）
+    #リポジトリをそのままつなぐので, ファイルを直したらブラウザを再読み込みするだけで反映される（作り直し不要）
     volumes:
-      - ./app:/usr/share/nginx/html:ro
+      - ./:/usr/share/nginx/html:ro
