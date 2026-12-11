@@ -767,9 +767,11 @@ function kekkaChizuWoHyouji(kekka, kono, owattara) {
 
   senWoNobasu(sen, kaitou, seikai, kono, function () {
     L.marker(seikai, { icon: hataNoE(), keyboard: false, title: kekka.mondai.name }).addTo(kekkaSou);
-    sen.bindTooltip(kyoriWoKaku(kekka.kyori), {
-      permanent: true, direction: "center", className: "kyori-fuda"
-    }).openTooltip();
+    if (kekka.kyori !== null) {          //現地モードで位置が分からなかった時は距離を出さない
+      sen.bindTooltip(kyoriWoKaku(kekka.kyori), {
+        permanent: true, direction: "center", className: "kyori-fuda"
+      }).openTooltip();
+    }
     owattara();
   });
 }
@@ -1013,7 +1015,7 @@ const gps = {
   test: false,        //テスト用. 地図を押した所を今の位置にする
   mae: "",            //前に読み上げた状態. 同じことを何度も読ませない為
   matsu: null,        //位置が来るのを待つタイマー
-  akirameMae: false,  //あきらめるを1回押したか
+  akirameMae: false,  //答え合わせを1回押したか
   keshiMae: false     //記録を消すを1回押したか
 };
 
@@ -1206,11 +1208,7 @@ function toutatsuSuru(kyori) {
   joutai.kotaeta = true;
   const mondai = QUESTIONS[joutai.bangou];
   const kekka = gpsKekkaWoTsukuru(mondai, kyori, Math.max(0, 1000 - joutai.genten), true);
-  const mae = gpsKiroku[mondai.id];
-  if (!mae || mae.akirameta || mae.tokuten < kekka.tokuten) {
-    gpsKiroku[mondai.id] = { tokuten: kekka.tokuten, byou: kekka.byou, hintKazu: kekka.hintKazu, akirameta: false };
-    gpsKirokuWoKaku();
-  }
+  gpsKirokuWoNokosu(mondai, kekka);
   if (navigator.vibrate) {
     navigator.vibrate([120, 60, 120]);
   }
@@ -1218,7 +1216,8 @@ function toutatsuSuru(kyori) {
   gpsKekkaWoHyouji(kekka);
 }
 
-//あきらめる. 押し間違いを防ぐ為, 2回押した時だけあきらめる
+//着く前に答え合わせをする. 今いる所から正解までの距離で点を出す（地図で当てる時と同じ式）.
+//押し間違いを防ぐ為, 2回押した時だけ答え合わせする
 function akirameru() {
   const b = toru("btn-akirameru");
   if (joutai.kotaeta) {
@@ -1226,23 +1225,42 @@ function akirameru() {
   }
   if (!gps.akirameMae) {
     gps.akirameMae = true;
-    b.textContent = "もう一度押すとあきらめる";
+    b.textContent = "もう一度押すと答え合わせ";
     window.setTimeout(function () {
       gps.akirameMae = false;
-      b.textContent = "あきらめる";
+      b.textContent = "ここで答え合わせ";
     }, 3000);
     return;
   }
   joutai.kotaeta = true;
   const mondai = QUESTIONS[joutai.bangou];
-  const kyori = (gps.ichi === null) ? 0 : kyoriWoMotomeru(gps.ichi.lat, gps.ichi.lng, mondai.lat, mondai.lng);
-  const kekka = gpsKekkaWoTsukuru(mondai, kyori, 0, false);
-  if (!gpsKiroku[mondai.id]) {
-    gpsKiroku[mondai.id] = { tokuten: 0, byou: kekka.byou, hintKazu: kekka.hintKazu, akirameta: true };
+  let kekka;
+  if (gps.ichi === null) {
+    //位置が分からない時は距離が出せないので0点
+    kekka = gpsKekkaWoTsukuru(mondai, null, 0, false);
+    kekka.kihonTen = 0;
+  } else {
+    const kyori = kyoriWoMotomeru(gps.ichi.lat, gps.ichi.lng, mondai.lat, mondai.lng);
+    const kihonTen = tokutenWoMotomeru(kyori);
+    kekka = gpsKekkaWoTsukuru(mondai, kyori, Math.max(0, kihonTen - joutai.genten), false);
+    kekka.kihonTen = kihonTen;
+  }
+  gpsKirokuWoNokosu(mondai, kekka);
+  seKekka(kekka.tokuten);
+  gpsKekkaWoHyouji(kekka);
+}
+
+//記録を残す. 同じ問題を何度やっても, 良かった方を残す（到着は答え合わせより上）
+function gpsKirokuWoNokosu(mondai, kekka) {
+  const mae = gpsKiroku[mondai.id];
+  const maeToutatsu = mae ? (mae.toutatsu === true || mae.akirameta === false) : false;
+  const yoi = !mae
+    || (kekka.toutatsu && !maeToutatsu)
+    || (kekka.toutatsu === maeToutatsu && kekka.tokuten > mae.tokuten);
+  if (yoi) {
+    gpsKiroku[mondai.id] = { tokuten: kekka.tokuten, byou: kekka.byou, hintKazu: kekka.hintKazu, toutatsu: kekka.toutatsu };
     gpsKirokuWoKaku();
   }
-  seKekka(0);
-  gpsKekkaWoHyouji(kekka);
 }
 
 function gpsKekkaWoTsukuru(mondai, kyori, tokuten, toutatsu) {
@@ -1266,22 +1284,31 @@ function gpsKekkaWoHyouji(kekka) {
   chizuWoTojiru(false);
   fudaWoTojiru("hint-panel", "btn-hint", false);
 
-  toru("kekka-midashi").textContent = bangouMoji + (kekka.toutatsu ? "に到着" : "の答え");
+  toru("kekka-midashi").textContent = bangouMoji + (kekka.toutatsu ? "に到着" : "の答え合わせ");
   const hyouka = toru("kekka-hyouka");
-  hyouka.textContent = kekka.toutatsu ? "◎ 到着" : "△ あきらめた";
-  hyouka.className = "hyouka " + (kekka.toutatsu ? "chikai" : "tooi");
+  if (kekka.toutatsu) {
+    hyouka.textContent = "◎ 到着";
+    hyouka.className = "hyouka chikai";
+  } else {
+    const h = hyoukaWoKimeru(kekka.tokuten);
+    hyouka.textContent = h.kigou + " " + h.label;
+    hyouka.className = "hyouka " + h.key;
+  }
   toru("kekka-tokuten").textContent = "0";
   toru("kekka-tokuten-yomi").textContent = kekka.tokuten + "点";
   if (kekka.toutatsu) {
     toru("result-distance").textContent = "見つけるまで" + jikanWoKaku(kekka.byou);
-  } else if (gps.ichi !== null) {
+  } else if (kekka.kyori !== null) {
     toru("result-distance").textContent = "今いる所から正解まで" + kyoriWoKaku(kekka.kyori);
   } else {
-    toru("result-distance").textContent = "正解は地図の旗の所";
+    toru("result-distance").textContent = "位置が分からなかったので0点. 正解は地図の旗の所";
   }
-  toru("result-breakdown").textContent = (kekka.genten === 0 || !kekka.toutatsu)
-    ? (kekka.hintKazu === 0 ? "ヒントなし" : "ヒント" + kekka.hintKazu + "個")
-    : "到着1000点 − ヒント" + kekka.hintKazu + "個" + kekka.genten + "点";
+  if (kekka.genten === 0) {
+    toru("result-breakdown").textContent = "ヒントなし";
+  } else {
+    toru("result-breakdown").textContent = (kekka.toutatsu ? "到着1000点" : "距離の点" + kekka.kihonTen + "点")
+      + " − ヒント" + kekka.hintKazu + "個" + kekka.genten + "点";
+  }
   const bou = toru("bou-tokuten");
   const genten = toru("bou-genten");
   bou.style.width = "0%";
@@ -1299,16 +1326,14 @@ function gpsKekkaWoHyouji(kekka) {
   midashiNiIdou("gamen-kekka");
   oshirase(kekka.toutatsu
     ? bangouMoji + "に到着. " + kekka.tokuten + "点. ここは" + mondai.name + "."
-    : bangouMoji + "の答えは" + mondai.name + ".");
+    : bangouMoji + "の答え合わせ. " + kekka.tokuten + "点. 答えは" + mondai.name + ".");
 
   enshutsuNo = enshutsuNo + 1;
   const kono = enshutsuNo;
   kekkaChizuWoHyouji(kekka, kono, function () {
     kazuWoAgeru(toru("kekka-tokuten"), kekka.tokuten, kono);
     bou.style.width = (kekka.tokuten / 10) + "%";
-    if (kekka.toutatsu) {
-      genten.style.width = (Math.min(kekka.genten, 1000) / 10) + "%";
-    }
+    genten.style.width = (Math.min(kekka.genten, kekka.kihonTen) / 10) + "%";
   });
 }
 
@@ -1339,15 +1364,20 @@ function ichiranWoHyouji() {
     mei.className = "gps-card-mei";
     const joutaiMoji = document.createElement("span");
     joutaiMoji.className = "gps-card-joutai";
-    if (k && !k.akirameta) {
+    const toutatsu = k ? (k.toutatsu === true || k.akirameta === false) : false;
+    if (k && toutatsu) {
       b.classList.add("sumi");
       mei.textContent = "第" + (i + 1) + "問 " + m.name;
       joutaiMoji.textContent = "到着 " + k.tokuten + "点";
       mitsuketa = mitsuketa + 1;
       goukei = goukei + k.tokuten;
+    } else if (k) {
+      mei.textContent = "第" + (i + 1) + "問 " + m.name;
+      joutaiMoji.textContent = "答え合わせ " + k.tokuten + "点";
+      goukei = goukei + k.tokuten;
     } else {
       mei.textContent = "第" + (i + 1) + "問";
-      joutaiMoji.textContent = (k && k.akirameta) ? "あきらめた" : "まだ";
+      joutaiMoji.textContent = "まだ";
     }
     b.append(e, mei, joutaiMoji);
     b.addEventListener("click", function () { gpsMondaiWoHiraku(i); });
@@ -1366,7 +1396,7 @@ function gpsMondaiWoHiraku(i) {
   gps.renzoku = 0;
   gps.akirameMae = false;
   gps.mae = "";
-  toru("btn-akirameru").textContent = "あきらめる";
+  toru("btn-akirameru").textContent = "ここで答え合わせ";
   gamenWoHyouji("gamen-game");
   chizuWoYoui();
   mondaiWoHyouji();

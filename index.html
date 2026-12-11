@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Dela+Gothic+One&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <!--?v= の数字は, ファイルを直して上げ直す度に変える. スマホに古いファイルが残って更新が出ないのを防ぐ-->
-<link rel="stylesheet" href="style.css?v=2026121101">
+<link rel="stylesheet" href="style.css?v=2026121102">
 </head>
 <body>
 
@@ -78,7 +78,7 @@
 
   <section class="top-setsu" aria-labelledby="genchi">
     <h2 id="genchi">現地で探す（GPS）</h2>
-    <p>出された写真とヒントを頼りに, 本物の用水まで歩いて行くモードです. 正解の場所に近づくと, スマホの位置情報で自動で到着になります. 到着すると1000点で, 使ったヒントの分だけ引かれます.</p>
+    <p>出された写真とヒントを頼りに, 本物の用水まで歩いて行くモードです. 正解の場所に近づくと, スマホの位置情報で自動で到着になります. 到着すると1000点で, 使ったヒントの分だけ引かれます. 着く前に答え合わせをすると, その場所から正解までの距離で点が決まります.</p>
   </section>
 
   <section class="top-setsu" aria-labelledby="shikumi">
@@ -164,7 +164,7 @@
     <div class="kettei-obi">
       <button id="btn-chizu-tojiru" class="btn-fuku btn-chizu-tojiru" type="button"><span class="semai-kakusu">地図を</span>閉じる</button>
       <button id="btn-decide" class="btn-shu btn-decide chizu-nomi" type="button" disabled>ピンを立ててください</button>
-      <button id="btn-akirameru" class="btn-fuku btn-akirameru gps-nomi" type="button">あきらめる</button>
+      <button id="btn-akirameru" class="btn-fuku btn-akirameru gps-nomi" type="button">ここで答え合わせ</button>
     </div>
   </section>
 
@@ -248,7 +248,8 @@
     <h1 id="gps-chui-midashi" class="gps-midashi" tabindex="-1" data-midashi>現地で探す</h1>
     <p class="lead">写真とヒントを頼りに, 本物の用水まで歩いて行くモードです. 正解の場所の近くに着くと, スマホの位置情報で自動で到着になります.</p>
     <ul class="gps-list">
-      <li>到着すると1000点. 使ったヒントの分だけ引かれる. あきらめると0点.</li>
+      <li>到着すると1000点. 使ったヒントの分だけ引かれる.</li>
+      <li>着く前に「ここで答え合わせ」を押すと, その場所から正解までの距離で点が決まる（地図で当てる時と同じ計算）.</li>
       <li>かかった時間は記録するが, 点数には入らない. 急がなくていい.</li>
       <li>見つけた記録はこの端末に残るので, 何日かに分けて回れる.</li>
     </ul>
@@ -288,8 +289,8 @@
 <p id="oshirase" class="sr-only" role="status" aria-live="polite"></p>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="data/questions.js?v=2026121101"></script>
-<script src="sound.js?v=2026121101"></script>
-<script src="script.js?v=2026121101"></script>
+<script src="data/questions.js?v=2026121102"></script>
+<script src="sound.js?v=2026121102"></script>
+<script src="script.js?v=2026121102"></script>
 </body>
 </html>
