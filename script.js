@@ -1447,7 +1447,20 @@ function gpsWoOwaru() {
 function shuttenWoKaku(mondai) {
   return mondai.credit || PHOTO_CREDIT;
 }
-toru("top-credit").textContent = PHOTO_CREDIT;
+//トップ画面には, 使っている出典をすべて並べる. 問題ごとの出典には元の写真のページ (creditUrl) も添える
+(function () {
+  const top = toru("top-credit");
+  const narabi = [];
+  QUESTIONS.forEach(function (m) {
+    const moji = m.credit ? m.credit + (m.creditUrl ? " " + m.creditUrl : "") : PHOTO_CREDIT;
+    if (narabi.indexOf(moji) === -1) narabi.push(moji);
+  });
+  top.textContent = "";
+  narabi.forEach(function (moji, i) {
+    if (i > 0) top.appendChild(document.createElement("br"));
+    top.appendChild(document.createTextNode(moji));
+  });
+})();
 
 //---- ボタンの登録 ----
 toru("btn-start").addEventListener("click", gameWoHajimeru);

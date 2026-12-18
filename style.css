@@ -92,6 +92,7 @@ a {
   font-size: 0.8125rem;
   line-height: 1.6;
   color: var(--moji-usui);
+  overflow-wrap: anywhere; /*出典の長いURLが画面からはみ出さないように*/
 }
 .hosoku {
   font-size: 0.875rem;
